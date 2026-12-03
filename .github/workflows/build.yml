@@ -1,0 +1,36 @@
+# Builds K9sCraft for macOS, Windows and Linux on every push and tag.
+name: build
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: k9scraft-macos-arm64
+            bin: target/release/k9scraft
+          - os: macos-13
+            artifact: k9scraft-macos-x86_64
+            bin: target/release/k9scraft
+          - os: windows-latest
+            artifact: k9scraft-windows-x86_64
+            bin: target/release/k9scraft.exe
+          - os: ubuntu-latest
+            artifact: k9scraft-linux-x86_64
+            bin: target/release/k9scraft
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux desktop libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev libgtk-3-dev
+      - run: cargo build --release
+      - run: cargo test --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.bin }}
