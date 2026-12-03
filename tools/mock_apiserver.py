@@ -111,7 +111,11 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"items": [{"metadata": {"name": x[1], "namespace": x[0]}, "containers": [{"usage": {"cpu": f"{(i + 1) * 13}m", "memory": f"{(i + 2) * 21}Mi"}}]}
                                              for i, x in enumerate(PODS)]})
         if p.endswith("/log"):
-            lines = "".join(f"{ts(60 - i)} INFO request served path=/api/items/{i} status=200 duration={i % 7 + 3}ms\n" if i % 9 else f"{ts(60 - i)} WARN slow upstream response took 1.{i}s\n" for i in range(120))
+            def line(i):
+                lvl = "error" if i % 17 == 0 else "warn" if i % 9 == 0 else "debug" if i % 5 == 0 else "info"
+                msg = {"error": "database timeout", "warn": "slow upstream response", "debug": "cache lookup", "info": "request served"}[lvl]
+                return json.dumps({"ts": ts(60 - i), "level": lvl, "msg": msg, "http": {"method": "GET", "path": f"/api/items/{i}", "status": 500 if lvl == "error" else 200}, "duration_ms": i % 7 + 3, "trace_id": f"{i:08x}"}) + "\n"
+            lines = "".join(line(i) for i in range(120))
             return self.send(200, lines.encode(), "text/plain")
         accept = self.headers.get("Accept", "")
         last = parts[-1]

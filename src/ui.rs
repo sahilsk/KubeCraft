@@ -687,8 +687,20 @@ fn log_job(line: &str, timestamps: bool, hl: &str) -> LayoutJob {
 pub fn draw_logs(ui: &mut Ui, v: &mut LogView, acts: &mut Vec<Act>) {
     let mut restart = false;
     ui.horizontal_wrapped(|ui| {
+        ui.toggle_value(&mut v.structured, "▦ Structured").on_hover_text("Columns for time, level, message and fields (r switches to raw text)");
+        if v.structured {
+            let names = ["All levels", "Debug +", "Info +", "Warnings +", "Errors only"];
+            let ranks = [0u8, 1, 2, 3, 4];
+            let cur = ranks.iter().position(|r| *r == v.min_level).unwrap_or(0);
+            egui::ComboBox::from_id_salt(("level", v.id)).selected_text(names[cur]).width(110.0).show_ui(ui, |ui| {
+                for (n, r) in names.iter().zip(ranks) {
+                    ui.selectable_value(&mut v.min_level, r, *n);
+                }
+            });
+        } else {
+            ui.toggle_value(&mut v.wrap, "Wrap").on_hover_text("w");
+        }
         ui.toggle_value(&mut v.follow, "⏬ Autoscroll").on_hover_text("f");
-        ui.toggle_value(&mut v.wrap, "Wrap").on_hover_text("w");
         if ui.toggle_value(&mut v.timestamps, "Timestamps").on_hover_text("t").changed() {
             restart = true;
         }
@@ -721,7 +733,7 @@ pub fn draw_logs(ui: &mut Ui, v: &mut LogView, acts: &mut Vec<Act>) {
         }
         ui.separator();
         if ui.button("Clear").clicked() {
-            v.lines.clear();
+            v.clear();
         }
         if ui.button("Copy").on_hover_text("c").clicked() {
             acts.push(Act::Copy(v.lines.iter().cloned().collect::<Vec<_>>().join("\n")));
@@ -740,6 +752,9 @@ pub fn draw_logs(ui: &mut Ui, v: &mut LogView, acts: &mut Vec<Act>) {
         ui.label(RichText::new(format!("(only the last {} lines are kept)", v.max_lines)).color(DIM).small());
     }
     ui.add_space(2.0);
+    if v.structured {
+        return draw_log_table(ui, v, acts);
+    }
     let (invert, needle) = match v.filter.strip_prefix('!') {
         Some(f) => (true, f.to_lowercase()),
         None => (false, v.filter.to_lowercase()),
@@ -774,6 +789,193 @@ pub fn draw_logs(ui: &mut Ui, v: &mut LogView, acts: &mut Vec<Act>) {
                 ui.add(egui::Label::new(log_job(l, v.timestamps, &hl)).extend());
             }
         });
+    }
+}
+
+fn level_color(level: &str) -> Color32 {
+    match level {
+        "fatal" | "error" => ORANGERED,
+        "warn" => DARKORANGE,
+        "info" => AQUA,
+        "debug" | "trace" => SLATE,
+        _ => DIM,
+    }
+}
+
+/// Logs as a table: time, level, message, fields. Click a line for all of it.
+fn draw_log_table(ui: &mut Ui, v: &mut LogView, acts: &mut Vec<Act>) {
+    use crate::logparse::level_rank;
+    let (invert, needle) = match v.filter.strip_prefix('!') {
+        Some(f) => (true, f.to_lowercase()),
+        None => (false, v.filter.to_lowercase()),
+    };
+    let idx: Vec<usize> = (0..v.entries.len())
+        .filter(|&i| v.min_level == 0 || level_rank(&v.entries[i].level) >= v.min_level)
+        .filter(|&i| needle.is_empty() || v.lines[i].to_lowercase().contains(&needle) != invert)
+        .collect();
+    if idx.is_empty() {
+        ui.add_space(20.0);
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new(if v.lines.is_empty() { "Waiting for logs…" } else { "No lines match the level or filter" }).color(DIM));
+        });
+        return;
+    }
+    let has_source = v.entries.iter().any(|e| !e.source.is_empty());
+    let has_time = v.entries.iter().any(|e| !e.time.is_empty());
+    let has_fields = v.entries.iter().any(|e| !e.fields.is_empty());
+    let detail_h = if v.selected.is_some() { 250.0 } else { 0.0 };
+    let table_h = (ui.available_height() - detail_h - 34.0).max(120.0);
+    let msg_w = (ui.available_width() * if has_fields { 0.42 } else { 0.75 }).max(240.0);
+    let mut clicked: Option<usize> = None;
+    let selected = v.selected;
+    let entries = &v.entries;
+    ui.push_id(("logtable", v.id, has_source, has_time, has_fields), |ui| {
+        let mut tb = TableBuilder::new(ui)
+            .striped(true)
+            .resizable(true)
+            .sense(Sense::click())
+            .stick_to_bottom(v.follow)
+            .cell_layout(Layout::left_to_right(Align::Center))
+            .min_scrolled_height(table_h)
+            .max_scroll_height(table_h);
+        if has_source {
+            tb = tb.column(TColumn::initial(150.0).at_least(60.0).clip(true));
+        }
+        if has_time {
+            tb = tb.column(TColumn::initial(100.0).at_least(60.0).clip(true));
+        }
+        tb = tb.column(TColumn::exact(62.0));
+        tb = if has_fields {
+            tb.column(TColumn::initial(msg_w).at_least(120.0).clip(true)).column(TColumn::remainder().at_least(120.0).clip(true))
+        } else {
+            tb.column(TColumn::remainder().at_least(120.0).clip(true))
+        };
+        tb.header(24.0, |mut h| {
+            let head = |ui: &mut Ui, t: &str| {
+                ui.label(RichText::new(t).strong().color(DIM));
+            };
+            if has_source {
+                h.col(|ui| head(ui, "Source"));
+            }
+            if has_time {
+                h.col(|ui| head(ui, "Time"));
+            }
+            h.col(|ui| head(ui, "Level"));
+            h.col(|ui| head(ui, "Message"));
+            if has_fields {
+                h.col(|ui| head(ui, "Fields"));
+            }
+        })
+        .body(|body| {
+            body.rows(23.0, idx.len(), |mut row| {
+                let i = idx[row.index()];
+                let e = &entries[i];
+                row.set_selected(selected == Some(i));
+                if has_source {
+                    row.col(|ui| {
+                        let h = e.source.bytes().fold(0usize, |a, b| a.wrapping_mul(31).wrapping_add(b as usize));
+                        ui.add(egui::Label::new(RichText::new(&e.source).color(PALETTE[h % PALETTE.len()]).size(12.5)).selectable(false).truncate());
+                    });
+                }
+                if has_time {
+                    row.col(|ui| {
+                        let r = ui.add(egui::Label::new(RichText::new(&e.time).monospace().color(SLATE)).selectable(false).truncate());
+                        if !e.time_full.is_empty() {
+                            r.on_hover_text(&e.time_full);
+                        }
+                    });
+                }
+                row.col(|ui| {
+                    if !e.level.is_empty() {
+                        let c = level_color(&e.level);
+                        ui.label(RichText::new(format!(" {} ", e.level.to_uppercase())).monospace().size(11.5).strong().color(c).background_color(c.gamma_multiply(0.16)));
+                    }
+                });
+                row.col(|ui| {
+                    let c = match e.level.as_str() {
+                        "fatal" | "error" => Color32::from_rgb(255, 150, 140),
+                        "debug" | "trace" => SLATE,
+                        _ => WHITE,
+                    };
+                    let text = if e.msg.is_empty() { &e.body } else { &e.msg };
+                    ui.add(egui::Label::new(RichText::new(text).color(c)).selectable(false).truncate());
+                });
+                if has_fields {
+                    row.col(|ui| {
+                        let mut job = LayoutJob::default();
+                        let pf = |c: Color32| TextFormat { font_id: FontId::monospace(12.0), color: c, ..Default::default() };
+                        for (n, (k, val)) in e.fields.iter().enumerate() {
+                            if n > 0 {
+                                job.append("  ", 0.0, pf(DIM));
+                            }
+                            job.append(k, 0.0, pf(STEEL));
+                            job.append("=", 0.0, pf(DIM));
+                            job.append(val, 0.0, pf(PAPAYA));
+                        }
+                        job.wrap.max_rows = 1;
+                        job.wrap.break_anywhere = true;
+                        job.wrap.max_width = ui.available_width();
+                        ui.add(egui::Label::new(job).selectable(false));
+                    });
+                }
+                if row.response().clicked() {
+                    clicked = Some(i);
+                }
+            });
+        });
+    });
+    if let Some(i) = clicked {
+        v.selected = if v.selected == Some(i) { None } else { Some(i) };
+    }
+    let Some(i) = v.selected else {
+        ui.label(RichText::new("Click a line to see all of its fields.").small().color(DIM));
+        return;
+    };
+    let Some(e) = v.entries.get(i).cloned() else { return };
+    let raw = v.lines.get(i).cloned().unwrap_or_default();
+    let rows = crate::logparse::detail(&e);
+    let mut close = false;
+    egui::Frame::new().fill(RAISED).stroke(Stroke::new(1.0_f32, BORDER)).corner_radius(6).inner_margin(Margin::same(10)).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Line details").strong().color(WHITE));
+            if !e.level.is_empty() {
+                chip(ui, &e.level.to_uppercase(), level_color(&e.level));
+            }
+            let kind = match e.kind {
+                crate::logparse::Kind::Json => "JSON",
+                crate::logparse::Kind::Logfmt => "key=value",
+                crate::logparse::Kind::Text => "text",
+            };
+            chip(ui, kind, DIM);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.button("✖ Close").clicked() {
+                    close = true;
+                }
+                if ui.button("📋 Copy line").clicked() {
+                    acts.push(Act::Copy(raw.clone()));
+                }
+                if e.kind == crate::logparse::Kind::Json {
+                    if let Ok(j) = serde_json::from_str::<serde_json::Value>(e.body.trim()) {
+                        if ui.button("📋 Copy pretty JSON").clicked() {
+                            acts.push(Act::Copy(serde_json::to_string_pretty(&j).unwrap_or_default()));
+                        }
+                    }
+                }
+            });
+        });
+        ui.add_space(4.0);
+        egui::ScrollArea::both().id_salt(("logdetail", v.id)).max_height(190.0).auto_shrink([false, true]).show(ui, |ui| {
+            egui::Grid::new(("logdetail_grid", v.id)).num_columns(2).spacing([16.0, 4.0]).striped(true).show(ui, |ui| {
+                for (k, val) in &rows {
+                    ui.label(RichText::new(k).monospace().color(STEEL));
+                    ui.add(egui::Label::new(RichText::new(val).monospace().color(PAPAYA)).wrap());
+                    ui.end_row();
+                }
+            });
+        });
+    });
+    if close {
+        v.selected = None;
     }
 }
 
@@ -1081,6 +1283,7 @@ pub const HELP: &[(&str, &[(&str, &str)])] = &[
             ("f", "Autoscroll on/off (logs)"),
             ("w", "Wrap lines"),
             ("t", "Timestamps (logs)"),
+            ("r", "Structured / raw logs"),
             ("c", "Copy"),
             ("e", "Edit (YAML)"),
             ("x", "Decode secret (YAML)"),

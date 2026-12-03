@@ -46,6 +46,9 @@ main.rs ──► tabs.rs (Tabs: eframe::App, the tab strip, macOS menu)
   `kubectl get` for every resource, CRDs included. Other requests are plain
   JSON (`get_json`, `send_json`, `merge_patch`). Only logs, exec and
   port-forward use the typed `Api<Pod>`.
+- **Logs are parsed as they arrive** (`logparse::parse`): JSON, logfmt or text
+  become `LogEntry` values kept next to the raw lines in `LogView`; the table
+  (`ui::draw_log_table`) only draws visible rows.
 - **Resource types** come from discovery (`discover`) and are merged into
   `catalog.rs`, which also resolves aliases (`po`, `dp`, `deploy`, `svc`, …).
 - **Drawing is immediate mode.** `ui.rs` functions take `&mut` view state and

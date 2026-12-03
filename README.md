@@ -24,7 +24,10 @@ Windows and Linux.
 - **Safe by default.** Read-only mode is on until you switch it off, and every
   change asks first: delete, kill, scale, restart, drain, cordon, cronjob
   trigger and saving an edited YAML.
-- **Logs** with follow, tail size, timestamps, previous container, filter,
+- **Readable logs:** JSON and `key=value` lines become Time / Level / Message /
+  Fields columns with colour-coded levels and a level filter; click a line to see
+  every field (or switch to raw text). Also follow, tail size, timestamps,
+  previous container, filter,
   every container of a pod or every pod of a deployment, copy and save.
 - **Shell** into a container inside the app, or in your system terminal.
 - **Details** (describe with events), **YAML** (with secret decoding) and a YAML editor.
@@ -133,6 +136,7 @@ sudo apt-get install libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxrandr-d
 | `src/app.rs` | One tab: cluster bar, sidebar, palette, dialogs, keys |
 | `src/ui.rs` | Drawing each screen (tables, logs, YAML, shell, pulses, x-ray, help) |
 | `src/views.rs` | The state behind each screen (filtering, sorting, selection) |
+| `src/logparse.rs` | Turns log lines (JSON, logfmt, text) into time / level / message / fields |
 | `src/backend.rs` | Talking to Kubernetes on a background thread |
 | `src/catalog.rs` | Resource types and their aliases |
 | `src/macmenu.rs` | The macOS menu bar |

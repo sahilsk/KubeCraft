@@ -839,7 +839,7 @@ impl App {
                 if let Some(View::Logs(l)) = self.stack.last_mut() {
                     cmds.push(Cmd::StopLogs { id: l.id });
                     l.id = new_id;
-                    l.lines.clear();
+                    l.clear();
                     l.notes.clear();
                     l.dropped = 0;
                     cmds.push(log_cmd(l));
@@ -910,6 +910,10 @@ impl App {
             focus_filter: false,
             notes: vec![],
             dropped: 0,
+            entries: VecDeque::new(),
+            structured: true,
+            min_level: 0,
+            selected: None,
         };
         self.send(log_cmd(&l));
         self.stack.push(View::Logs(l));
@@ -932,6 +936,10 @@ impl App {
             focus_filter: false,
             notes: vec![],
             dropped: 0,
+            entries: VecDeque::new(),
+            structured: true,
+            min_level: 0,
+            selected: None,
         };
         self.send(log_cmd(&l));
         self.stack.push(View::Logs(l));
@@ -1339,6 +1347,7 @@ impl App {
             },
             Some(View::Logs(l)) => match ch {
                 'f' => l.follow = !l.follow,
+                'r' => l.structured = !l.structured,
                 'w' => l.wrap = !l.wrap,
                 't' => {
                     l.timestamps = !l.timestamps;
@@ -2703,6 +2712,12 @@ mod snapshot {
         h.state_mut().open_pod_logs("demo".into(), "web-7d4b9c6f5-abcde".into(), vec![Some("web".into())], false);
         settle(&mut h, 2500);
         shot(&mut h, &dir, "6-logs");
+        if let Some(View::Logs(l)) = h.state_mut().stack.last_mut() {
+            l.selected = l.entries.iter().position(|e| e.level == "error");
+            l.follow = false;
+        }
+        settle(&mut h, 800);
+        shot(&mut h, &dir, "6b-log-detail");
         h.state_mut().back();
         h.state_mut().open_prompt();
         settle(&mut h, 800);

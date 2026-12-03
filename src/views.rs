@@ -371,15 +371,35 @@ pub struct LogView {
     pub focus_filter: bool,
     pub notes: Vec<String>,
     pub dropped: usize,
+    /// Each line parsed into time / level / message / fields.
+    pub entries: VecDeque<crate::logparse::LogEntry>,
+    /// Show the parsed table (true) or the raw text.
+    pub structured: bool,
+    /// Hide lines below this level (0 = show everything).
+    pub min_level: u8,
+    /// The line whose details are open.
+    pub selected: Option<usize>,
 }
 
 impl LogView {
     pub fn push(&mut self, line: String) {
+        self.entries.push_back(crate::logparse::parse(&line));
         self.lines.push_back(line);
         while self.lines.len() > self.max_lines {
             self.lines.pop_front();
+            self.entries.pop_front();
             self.dropped += 1;
+            self.selected = match self.selected {
+                Some(0) | None => None,
+                Some(i) => Some(i - 1),
+            };
         }
+    }
+
+    pub fn clear(&mut self) {
+        self.lines.clear();
+        self.entries.clear();
+        self.selected = None;
     }
 
     pub fn opts(&self) -> LogOpts {

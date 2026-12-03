@@ -4,6 +4,7 @@
 mod app;
 mod backend;
 mod catalog;
+mod logparse;
 #[cfg(target_os = "macos")]
 mod macmenu;
 mod model;
