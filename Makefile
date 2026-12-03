@@ -4,6 +4,7 @@
 #   make demo       start the app against the bundled fake cluster
 #   make test       run the tests
 #   make dmg        macOS: build dist/K9sCraft-<version>.dmg (drag-to-Applications installer)
+#                   (add TARGET=x86_64-apple-darwin for an Intel build on Apple Silicon)
 #   make deb        Linux: build a .deb package in dist/ (installs cargo-deb if needed)
 #   make tarball    Linux: dist/K9sCraft-<version>-linux-<arch>.tar.gz
 #   make clean      remove build output
@@ -17,13 +18,16 @@ ICONSET   := $(DIST)/$(APP_NAME).iconset
 ICNS      := $(DIST)/$(APP_NAME).icns
 DMG       := $(DIST)/$(APP_NAME)-$(VERSION).dmg
 DMG_STAGE := $(DIST)/dmg
+# Optional cross-compile target, e.g. make dmg TARGET=x86_64-apple-darwin
+TARGET    ?=
+BIN_PATH  := $(if $(TARGET),target/$(TARGET)/release,target/release)/$(BIN)
 
 .PHONY: all release build run demo test icns app dmg deb tarball clean
 
 all: release
 
 release:
-	cargo build --release
+	cargo build --release $(if $(TARGET),--target $(TARGET))
 
 build:
 	cargo build
@@ -56,7 +60,7 @@ icns: $(ICNS)
 app: release $(ICNS)
 	@rm -rf "$(APP_DIR)"
 	@mkdir -p $(APP_DIR)/Contents/MacOS $(APP_DIR)/Contents/Resources
-	cp target/release/$(BIN) $(APP_DIR)/Contents/MacOS/$(BIN)
+	cp $(BIN_PATH) $(APP_DIR)/Contents/MacOS/$(BIN)
 	cp $(ICNS) $(APP_DIR)/Contents/Resources/$(APP_NAME).icns
 	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(APP_DIR)/Contents/Info.plist
 	@printf 'APPL????' > $(APP_DIR)/Contents/PkgInfo
@@ -82,7 +86,7 @@ deb: release
 
 tarball: release
 	@mkdir -p $(DIST)/$(APP_NAME)-$(VERSION)
-	cp target/release/$(BIN) README.md LICENSE packaging/linux/k9scraft.desktop $(DIST)/$(APP_NAME)-$(VERSION)/
+	cp $(BIN_PATH) README.md LICENSE packaging/linux/k9scraft.desktop $(DIST)/$(APP_NAME)-$(VERSION)/
 	cp assets/logo-256.png $(DIST)/$(APP_NAME)-$(VERSION)/k9scraft.png
 	tar -czf $(DIST)/$(APP_NAME)-$(VERSION)-linux-$(shell uname -m).tar.gz -C $(DIST) $(APP_NAME)-$(VERSION)
 	@rm -rf "$(DIST)/$(APP_NAME)-$(VERSION)"
