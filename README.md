@@ -94,7 +94,18 @@ On Linux, install the desktop libraries first, for example on Ubuntu:
 sudo apt-get install libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev libgtk-3-dev
 ```
 
-`.github/workflows/build.yml` builds and tests it on macOS, Windows and Linux.
+### Downloads
+
+`.github/workflows/package.yml` builds and tests every push on macOS (Apple
+Silicon and Intel), Windows and Linux, and keeps the packages as workflow
+artifacts. Pushing a version tag publishes them on a GitHub Release:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+You get `K9sCraft-<version>-macos-arm64.dmg`, `…-macos-x86_64.dmg`,
+`…-windows-x86_64.zip`, a `.deb` and `…-linux-x86_64.tar.gz`.
 
 ### Make targets
 
@@ -106,6 +117,8 @@ sudo apt-get install libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxrandr-d
 | `make test` | Run the tests |
 | `make app` | macOS: `dist/K9sCraft.app` |
 | `make dmg` | macOS: `dist/K9sCraft-<version>.dmg` |
+| `make deb` | Linux: a `.deb` package in `dist/` |
+| `make tarball` | Linux: `dist/K9sCraft-<version>-linux-<arch>.tar.gz` |
 | `make clean` | Remove build output |
 
 ## Command-line options
@@ -143,6 +156,7 @@ sudo apt-get install libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxrandr-d
 | `src/theme.rs` | Colours and fonts, taken from the logo |
 | `src/platform.rs` | Per-system bits: opening a terminal, saving files |
 | `packaging/macos/` | App bundle template for `make dmg` |
+| `packaging/linux/` | Desktop entry for the `.deb` and tarball |
 | `tools/` | Fake API server and demo kubeconfig |
 | `examples/make_logo.rs` | Crops the logo and removes its background |
 

@@ -4,10 +4,26 @@ version = "0.1.0"
 edition = "2021"
 description = "K9sCraft - a cross-platform desktop app to monitor and manage Kubernetes clusters"
 license = "Apache-2.0"
+repository = "https://github.com/sahilsk/KubeCraft"
+readme = "README.md"
 
 [[bin]]
 name = "k9scraft"
 path = "src/main.rs"
+
+[package.metadata.deb]
+name = "k9scraft"
+maintainer = "The K9sCraft Authors"
+copyright = "2026, The K9sCraft Authors"
+extended-description = "A cross-platform desktop app to watch and manage Kubernetes clusters, inspired by k9s."
+section = "admin"
+priority = "optional"
+assets = [
+  ["target/release/k9scraft", "usr/bin/", "755"],
+  ["packaging/linux/k9scraft.desktop", "usr/share/applications/", "644"],
+  ["assets/logo-256.png", "usr/share/icons/hicolor/256x256/apps/k9scraft.png", "644"],
+  ["README.md", "usr/share/doc/k9scraft/README.md", "644"],
+]
 
 [dependencies]
 eframe = "0.31"

@@ -11,6 +11,7 @@ make run             # build and start
 make demo            # start against the fake cluster in tools/ (no real cluster)
 make test            # unit tests
 make dmg             # macOS installer → dist/K9sCraft-<version>.dmg
+make deb tarball     # Linux packages → dist/
 target/release/k9scraft --check   # headless: connect, list pods/deployments, exit
 ```
 
@@ -114,5 +115,5 @@ assets/         logo and icon; examples/make_logo.rs makes them from logo-source
 docs/           screenshots and logo used by README.md
 packaging/macos Info.plist template for make dmg
 tools/          fake Kubernetes API server and demo kubeconfig
-.github/        CI: build and test on macOS, Windows, Linux
+.github/        CI (package.yml): test and package on macOS, Windows, Linux; tags publish a Release
 ```

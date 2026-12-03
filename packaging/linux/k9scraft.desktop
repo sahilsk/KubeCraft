@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=K9sCraft
+GenericName=Kubernetes Desktop
+Comment=Watch and manage Kubernetes clusters
+Exec=k9scraft
+Icon=k9scraft
+Terminal=false
+Categories=Development;Utility;
+Keywords=kubernetes;k8s;kubectl;cluster;
+StartupWMClass=k9scraft

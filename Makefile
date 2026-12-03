@@ -4,6 +4,8 @@
 #   make demo       start the app against the bundled fake cluster
 #   make test       run the tests
 #   make dmg        macOS: build dist/K9sCraft-<version>.dmg (drag-to-Applications installer)
+#   make deb        Linux: build a .deb package in dist/ (installs cargo-deb if needed)
+#   make tarball    Linux: dist/K9sCraft-<version>-linux-<arch>.tar.gz
 #   make clean      remove build output
 
 APP_NAME  := K9sCraft
@@ -16,7 +18,7 @@ ICNS      := $(DIST)/$(APP_NAME).icns
 DMG       := $(DIST)/$(APP_NAME)-$(VERSION).dmg
 DMG_STAGE := $(DIST)/dmg
 
-.PHONY: all release build run demo test icns app dmg clean
+.PHONY: all release build run demo test icns app dmg deb tarball clean
 
 all: release
 
@@ -70,6 +72,21 @@ dmg: app
 	hdiutil create -volname "$(APP_NAME) $(VERSION)" -srcfolder $(DMG_STAGE) -ov -fs HFS+ -format UDZO $(DMG)
 	@rm -rf "$(DMG_STAGE)"
 	@echo "Built $(DMG)"
+
+# ---------- Linux packaging ----------
+
+deb: release
+	@command -v cargo-deb >/dev/null || cargo install cargo-deb --locked
+	@mkdir -p $(DIST)
+	cargo deb --no-build --output $(DIST)/
+
+tarball: release
+	@mkdir -p $(DIST)/$(APP_NAME)-$(VERSION)
+	cp target/release/$(BIN) README.md LICENSE packaging/linux/k9scraft.desktop $(DIST)/$(APP_NAME)-$(VERSION)/
+	cp assets/logo-256.png $(DIST)/$(APP_NAME)-$(VERSION)/k9scraft.png
+	tar -czf $(DIST)/$(APP_NAME)-$(VERSION)-linux-$(shell uname -m).tar.gz -C $(DIST) $(APP_NAME)-$(VERSION)
+	@rm -rf "$(DIST)/$(APP_NAME)-$(VERSION)"
+	@echo "Built $(DIST)/$(APP_NAME)-$(VERSION)-linux-$(shell uname -m).tar.gz"
 
 clean:
 	cargo clean
