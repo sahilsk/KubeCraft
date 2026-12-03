@@ -61,7 +61,7 @@ double-click to open.
 | `space` | Select rows for bulk actions |
 | `0`–`9` | Switch to a recent namespace (`0` = all) |
 | `-` | Previous command |
-| ⌘/Ctrl-T, Ctrl-Tab | New tab, next tab |
+| ⌘/Ctrl-T, Ctrl-Tab, ⌘/Ctrl-1…9 | New tab, next tab, jump to a tab |
 | `?` | Every shortcut |
 
 ## Install

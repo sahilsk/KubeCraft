@@ -114,6 +114,9 @@ impl Tabs {
                         if name.chars().count() > 28 {
                             name = name.chars().take(27).collect::<String>() + "…";
                         }
+                        if i < 9 {
+                            ui.label(RichText::new(format!("{}", i + 1)).color(DIM).size(11.0)).on_hover_text(format!("⌘/Ctrl-{}", i + 1));
+                        }
                         let text = RichText::new(name).color(if sel { WHITE } else { DIM }).strong();
                         let l = ui.add(egui::Label::new(text).sense(egui::Sense::click()).selectable(false));
                         let l = l.on_hover_text(format!("{ctx_name}\nnamespace: {}\nCtrl-Tab switches tabs", ns.clone().unwrap_or_else(|| "all".into())));
@@ -173,6 +176,13 @@ impl eframe::App for Tabs {
                 i.consume_key(Modifiers::CTRL, Key::Tab),
             )
         });
+        let jump = ctx.input_mut(|i| {
+            const KEYS: [Key; 9] = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9];
+            KEYS.iter().position(|k| i.consume_key(Modifiers::COMMAND, *k))
+        });
+        if let Some(n) = jump {
+            self.select(n);
+        }
         if new_tab {
             self.open(None);
         }

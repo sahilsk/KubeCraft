@@ -1036,6 +1036,8 @@ pub const HELP: &[(&str, &[(&str, &str)])] = &[
             ("ctrl-b", "Show or hide the sidebar"),
             ("ctrl-e", "Show or hide the header"),
             ("0-9", "Switch to a recent namespace (0 = all)"),
+            ("⌘/ctrl-1…9", "Jump to tab 1…9"),
+            ("⌘/ctrl-t", "New tab"),
         ],
     ),
     (
